@@ -65,14 +65,14 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
         const arrayBuffer = await file.arrayBuffer();
         const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
         const pdf = await loadingTask.promise;
+
+        // Open every PDF fitted to the available width. The scale is set
+        // before the document so the pages render once at the fitted size.
+        const fitScale = await calculateFitScale(pdf);
+        setScale(fitScale);
+
         setPdfDocument(pdf);
         setTotalPages(pdf.numPages);
-
-        // Auto-fit on mobile screens on initial load
-        if (typeof window !== 'undefined' && window.innerWidth < 768) {
-          const fitScale = await calculateFitScale(pdf);
-          setScale(fitScale);
-        }
       } catch (error) {
         console.error('Error loading PDF:', error);
       } finally {
