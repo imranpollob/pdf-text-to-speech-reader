@@ -212,7 +212,7 @@ export function normalizeText(
     else if (ch === '[') bracketDepth++;
     else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
 
-    let isSentenceEnd = /[.!:?]/.test(ch);
+    let isSentenceEnd = /[.!?]/.test(ch);
 
     if (isSentenceEnd && ch === '.') {
       isSentenceEnd = isSentenceEndPeriod(fullTextChars, i, parenDepth, bracketDepth);

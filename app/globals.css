@@ -334,19 +334,36 @@ nr-sentence {
   position: relative;
   z-index: 20;
   padding: 1px 0;
-  background-color: transparent;
-  transition: background-color 0.12s ease;
 }
 
-nr-sentence:hover,
-.textLayer nr-sentence.hovered {
-  background-color: color-mix(in srgb, var(--highlight-bg) 55%, transparent) !important;
+/* Sentence highlights are drawn as merged per-line boxes in an overlay layer
+   (lib/segment-overlay.ts), not as backgrounds on the inline <nr-sentence>
+   elements, so they stay continuous across gaps between pdf.js spans. */
+.pdf-highlight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* No z-index on purpose: a stacking context here would stop the boxes'
+     multiply blending from reaching the canvas underneath. DOM order already
+     paints this layer above the canvas and below the text layer (z-index 10). */
 }
 
-nr-sentence.playing,
-.textLayer nr-sentence.playing {
-  background-color: var(--highlight-hover) !important;
-  color: transparent !important;
+/* The boxes sit above the page canvas, so they use multiply blending: it only
+   darkens, which keeps black/colored text at full contrast and tints just the
+   white page behind it. Colors are fixed light tones (not theme variables)
+   because the PDF page stays white in dark mode too. */
+.nr-hl {
+  position: absolute;
+  border-radius: 3px;
+  mix-blend-mode: multiply;
+}
+
+.nr-hl-hover {
+  background-color: #c9f3ea;
+}
+
+.nr-hl-playing {
+  background-color: #8eead9;
 }
 
 /* Match the brand tools launcher to the header's square icon buttons. */

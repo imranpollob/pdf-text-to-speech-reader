@@ -6,6 +6,7 @@ import { TextLayerBuilder } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import { normalizeText } from '../lib/text-normalizer';
 import { resolveHoverAction } from '../lib/segment-hover';
+import { paintSegmentHighlight, isPointInSegment } from '../lib/segment-overlay';
 import { useAudioStore } from '../store/use-audio-store';
 import type { TextSegment } from '../types';
 
@@ -135,11 +136,7 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
         if (fragments && fragments.length > 0) {
           span.textContent = '';
           fragments.forEach((fragment) => {
-            if (fragment.text.trim().length === 0) {
-              span.appendChild(document.createTextNode(fragment.text));
-              return;
-            }
-
+            // Whitespace fragments are wrapped too, so hover/click also work on spaces.
             const sentenceWrapper = document.createElement('nr-sentence');
             sentenceWrapper.className = `nr-sentence nr-s${fragment.index}`;
             sentenceWrapper.setAttribute('data-na-sen-ind', fragment.index.toString());
@@ -337,12 +334,7 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
     let hoveredSegmentIndex: string | null = null;
 
     const setHoveredSegment = (index: string | null) => {
-      document.querySelectorAll('nr-sentence.hovered').forEach((el) => el.classList.remove('hovered'));
-      if (index === null) {
-        hoveredSegmentIndex = null;
-        return;
-      }
-      document.querySelectorAll(`.nr-s${index}`).forEach((el) => el.classList.add('hovered'));
+      paintSegmentHighlight('hover', index);
       hoveredSegmentIndex = index;
     };
 
@@ -351,7 +343,16 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
     const handlePointerOver = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const sentenceElement = target.closest('nr-sentence');
-      const foundIndex = sentenceElement?.getAttribute('data-na-sen-ind') || null;
+      let foundIndex = sentenceElement?.getAttribute('data-na-sen-ind') || null;
+      // Pointer in a gap between spans: stay on the hovered sentence if the
+      // pointer is still inside its merged highlight area.
+      if (
+        foundIndex === null &&
+        hoveredSegmentIndex !== null &&
+        isPointInSegment(hoveredSegmentIndex, e.clientX, e.clientY)
+      ) {
+        foundIndex = hoveredSegmentIndex;
+      }
       const action = resolveHoverAction(foundIndex, hoveredSegmentIndex);
       if (action.type === 'clear') {
         setHoveredSegment(null);
@@ -361,17 +362,32 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
     };
 
     const handleClick = (e: MouseEvent) => {
+      // A drag-select ends with a click event; don't treat it as "play here".
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.toString().length > 0) return;
+
       const target = e.target as HTMLElement;
       const sentenceElement = target.closest('nr-sentence');
-      if (sentenceElement) {
-        const segmentIndex = parseInt(sentenceElement.getAttribute('data-na-sen-ind') || '-1', 10);
+      let raw = sentenceElement?.getAttribute('data-na-sen-ind') ?? null;
+      // Click in a gap inside the hovered sentence's highlight area.
+      if (
+        raw === null &&
+        hoveredSegmentIndex !== null &&
+        isPointInSegment(hoveredSegmentIndex, e.clientX, e.clientY)
+      ) {
+        raw = hoveredSegmentIndex;
+      }
+      if (raw !== null) {
+        const segmentIndex = parseInt(raw, 10);
         if (segmentIndex >= 0) {
           playSegment(segmentIndex);
         }
       }
     };
 
-    document.addEventListener('pointerover', handlePointerOver);
+    // pointermove (not pointerover) so leaving the highlight area through a
+    // gap is detected too.
+    document.addEventListener('pointermove', handlePointerOver);
     document.addEventListener('click', handleClick);
 
     const handlePointerOut = (e: PointerEvent) => {
@@ -382,7 +398,7 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
     document.addEventListener('pointerout', handlePointerOut);
 
     return () => {
-      document.removeEventListener('pointerover', handlePointerOver);
+      document.removeEventListener('pointermove', handlePointerOver);
       document.removeEventListener('click', handleClick);
       document.removeEventListener('pointerout', handlePointerOut);
     };
@@ -395,11 +411,14 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
       el.classList.remove('playing');
     });
 
+    paintSegmentHighlight('playing', null);
+
     if (!storeSegments.length || playbackStatus === 'idle') return;
 
     if (currentSegmentIndex >= 0 && currentSegmentIndex < storeSegments.length) {
       const currentElements = document.querySelectorAll(`.nr-s${currentSegmentIndex}`);
       currentElements.forEach((el) => el.classList.add('playing'));
+      paintSegmentHighlight('playing', currentSegmentIndex);
 
       // Smooth line-tracking: ONLY scroll if autoScroll is enabled
       if (autoScroll && currentElements.length > 0) {
