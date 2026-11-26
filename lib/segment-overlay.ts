@@ -1,4 +1,4 @@
-import { mergeLineRects, pointInRects, type Rect } from './line-rects';
+import { mergeLineRects, pointInRects, tileLineRects, type Rect } from './line-rects';
 
 export type HighlightKind = 'hover' | 'playing';
 
@@ -26,7 +26,7 @@ function measureSegment(index: string | number): Measured | null {
       bottom: b.bottom - pageBox.top,
     };
   });
-  return { page, rects: mergeLineRects(raw) };
+  return { page, rects: tileLineRects(mergeLineRects(raw)) };
 }
 
 /**
@@ -53,10 +53,12 @@ export function paintSegmentHighlight(kind: HighlightKind, index: string | numbe
   for (const r of measured.rects) {
     const box = document.createElement('div');
     box.className = `nr-hl nr-hl-${kind}`;
+    // Horizontal padding only: vertical edges are already tiled so lines
+    // meet exactly, and padding there would overlap them again.
     box.style.left = `${r.left - 1}px`;
-    box.style.top = `${r.top - 1}px`;
+    box.style.top = `${r.top}px`;
     box.style.width = `${r.right - r.left + 2}px`;
-    box.style.height = `${r.bottom - r.top + 2}px`;
+    box.style.height = `${r.bottom - r.top}px`;
     layer.appendChild(box);
   }
 }

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeLineRects, pointInRects } from '../lib/line-rects';
+import { mergeLineRects, pointInRects, tileLineRects } from '../lib/line-rects';
 
 const r = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 
@@ -33,6 +33,33 @@ describe('mergeLineRects', () => {
   it('ignores empty rects', () => {
     assert.deepEqual(mergeLineRects([r(0, 0, 0, 12), r(5, 0, 50, 12)]), [r(5, 0, 50, 12)]);
     assert.deepEqual(mergeLineRects([]), []);
+  });
+});
+
+describe('tileLineRects', () => {
+  it('closes a thin gap between lines so the pointer never leaves the sentence', () => {
+    const tiled = tileLineRects([r(0, 0, 100, 27), r(0, 28.6, 100, 55.6)]);
+    assert.equal(tiled[0].bottom, tiled[1].top);
+    assert.equal(tiled[0].bottom, 27.8);
+    assert.equal(pointInRects(50, 27.8, tiled), true);
+  });
+
+  it('removes an overlap so translucent boxes are not painted twice', () => {
+    const tiled = tileLineRects([r(0, 0, 100, 30), r(0, 28, 100, 58)]);
+    assert.equal(tiled[0].bottom, 29);
+    assert.equal(tiled[1].top, 29);
+  });
+
+  it('leaves lines in different columns alone', () => {
+    const lines = [r(0, 0, 100, 12), r(200, 14, 300, 26)];
+    assert.deepEqual(tileLineRects(lines), lines);
+  });
+
+  it('leaves distant blocks alone and does not mutate its input', () => {
+    const lines = [r(0, 0, 100, 12), r(0, 60, 100, 72)];
+    const copy = lines.map((l) => ({ ...l }));
+    assert.deepEqual(tileLineRects(lines), copy);
+    assert.deepEqual(lines, copy);
   });
 });
 

@@ -52,6 +52,38 @@ export function mergeLineRects(rects: Rect[], maxGapFactor = 1.25): Rect[] {
   return lines;
 }
 
+/**
+ * Make vertically adjacent lines of the same column meet exactly at the
+ * midpoint between them. Text boxes are shorter or taller than the line pitch,
+ * which leaves thin gaps (the pointer is over nothing, so hover flickers) or
+ * overlaps (a translucent highlight is painted twice and shows a darker band).
+ * Lines in different columns, or far apart, are left alone.
+ */
+export function tileLineRects(lines: Rect[]): Rect[] {
+  const tiled = lines.map((l) => ({ ...l }));
+
+  for (let i = 1; i < tiled.length; i++) {
+    const a = tiled[i - 1];
+    const b = tiled[i];
+
+    const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const minWidth = Math.min(a.right - a.left, b.right - b.left);
+    const sameColumn = minWidth > 0 && overlapX >= 0.5 * minWidth;
+
+    const height = Math.max(a.bottom - a.top, b.bottom - b.top);
+    const seam = b.top - a.bottom; // > 0 gap, < 0 overlap
+    const nextLine = b.top > a.top && Math.abs(seam) <= height * 0.5;
+
+    if (sameColumn && nextLine) {
+      const mid = (a.bottom + b.top) / 2;
+      a.bottom = mid;
+      b.top = mid;
+    }
+  }
+
+  return tiled;
+}
+
 export function pointInRects(x: number, y: number, rects: Rect[], pad = 0): boolean {
   return rects.some(
     (r) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad
