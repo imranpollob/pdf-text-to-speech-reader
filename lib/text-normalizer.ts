@@ -1,4 +1,5 @@
 import type { TextSegment } from '../types';
+import { findBlockBreaks } from './block-breaks';
 
 const ABBREVIATIONS = new Set([
   'mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'rev', 'hon', 'st',
@@ -113,11 +114,19 @@ export function normalizeText(
   const fullTextChars: string[] = [];
   const charToSpanMap: { spanId: string }[] = [];
   const spanTextMap: Map<string, string[]> = new Map();
+  const blockBreaks = findBlockBreaks(textItems);
 
   textItems.forEach((item, idx) => {
     const textItem = item as { str?: string; hasEOL?: boolean } | null;
     const raw = typeof textItem?.str === 'string' ? textItem.str : '';
     if (raw.length === 0) return;
+
+    // A new block (caption, heading, footnote, ...) starts here: end the
+    // current sentence even though it has no closing punctuation.
+    if (blockBreaks.has(idx)) {
+      fullTextChars.push('\n');
+      charToSpanMap.push({ spanId: 'BLOCK' });
+    }
 
     const spanId = `page-${pageIndex}-span-${idx}`;
 
@@ -173,7 +182,7 @@ export function normalizeText(
     for (let i = segStart; i < endExclusive; i++) {
       const mapped = charToSpanMap[i];
       if (!mapped) continue;
-      if (mapped.spanId === 'SPACE' || mapped.spanId === 'EOL') continue;
+      if (mapped.spanId === 'SPACE' || mapped.spanId === 'EOL' || mapped.spanId === 'BLOCK') continue;
       spanIds.add(mapped.spanId);
 
       if (mapped.spanId !== currentSpan) {
@@ -206,6 +215,14 @@ export function normalizeText(
   let bracketDepth = 0;
 
   for (let i = 0; i < fullTextChars.length; i++) {
+    if (charToSpanMap[i]?.spanId === 'BLOCK') {
+      flushSegment(i);
+      segStart = i + 1;
+      parenDepth = 0;
+      bracketDepth = 0;
+      continue;
+    }
+
     const ch = fullTextChars[i];
     if (ch === '(') parenDepth++;
     else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
@@ -220,7 +237,11 @@ export function normalizeText(
 
     if (isSentenceEnd) {
       let end = i + 1;
-      while (end < fullTextChars.length && /["'\)\]]/.test(fullTextChars[end])) {
+      while (
+        end < fullTextChars.length &&
+        /["'\)\]]/.test(fullTextChars[end]) &&
+        charToSpanMap[end]?.spanId !== 'BLOCK'
+      ) {
         end++;
       }
       flushSegment(end);
