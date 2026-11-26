@@ -15,7 +15,16 @@ const hashString = (str: string) => {
 
 const KOKORO_DEFAULT_URL = 'http://localhost:8880';
 
+/** The word the browser speech engine is currently saying (offsets into the segment text). */
+export interface SpokenWord {
+  segmentIndex: number;
+  start: number;
+  length: number;
+}
+
 interface AudioStore extends AudioState {
+  spokenWord: SpokenWord | null;
+  setSpokenWord: (word: SpokenWord | null) => void;
   audioCache: Map<string, Blob>;
   hydrated: boolean;
   hydrate: () => void;
@@ -26,6 +35,8 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
   currentSegmentIndex: 0,
   playbackStatus: 'idle',
   selectedVoice: null,
+  spokenWord: null,
+  setSpokenWord: (word) => set({ spokenWord: word }),
   audioCache: new Map(),
   file: null,
   documentTitle: null,

@@ -366,6 +366,12 @@ nr-sentence {
   background-color: #8eead9;
 }
 
+/* The word being spoken, on top of the sentence highlight. */
+.nr-hl-word {
+  background-color: #4fd1bd;
+  border-radius: 2px;
+}
+
 /* Match the brand tools launcher to the header's square icon buttons. */
 .header-actions .bl-toggle {
   width: 2.25rem !important;

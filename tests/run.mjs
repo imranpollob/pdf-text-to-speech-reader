@@ -10,4 +10,5 @@ jiti(path.resolve(__dirname, 'segment-hover.test.ts'));
 jiti(path.resolve(__dirname, 'line-rects.test.ts'));
 jiti(path.resolve(__dirname, 'pdf-normalizer.test.ts'));
 jiti(path.resolve(__dirname, 'block-breaks.test.ts'));
+jiti(path.resolve(__dirname, 'word-map.test.ts'));
 

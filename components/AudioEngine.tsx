@@ -52,6 +52,7 @@ export const AudioEngine = () => {
 
     // Stop everything when not in 'playing' state
     if (playbackStatus !== 'playing') {
+      useAudioStore.getState().setSpokenWord(null);
       try { audio.pause(); } catch { }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -125,8 +126,24 @@ export const AudioEngine = () => {
         if (foundVoice) utterance.voice = foundVoice;
       }
 
+      // Word-level highlight: only voices that report word boundaries drive
+      // it; others simply leave the sentence highlight on its own.
+      const segmentIndex = currentSegmentIndex;
+      useAudioStore.getState().setSpokenWord(null);
+      utterance.onboundary = (e) => {
+        if (e.name !== 'word') return;
+        // charLength is missing on some engines; fall back to the next space.
+        let length = e.charLength;
+        if (!length) {
+          const rest = segment.text.slice(e.charIndex);
+          length = rest.search(/\s/) === -1 ? rest.length : rest.search(/\s/);
+        }
+        useAudioStore.getState().setSpokenWord({ segmentIndex, start: e.charIndex, length });
+      };
+
       utterance.onend = () => {
         utteranceRef.current = null;
+        useAudioStore.getState().setSpokenWord(null);
         next();
       };
 

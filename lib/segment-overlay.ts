@@ -1,4 +1,5 @@
 import { mergeLineRects, pointInRects, tileLineRects, type Rect } from './line-rects';
+import { mapSpokenWord } from './word-map';
 
 export type HighlightKind = 'hover' | 'playing';
 
@@ -55,6 +56,66 @@ export function paintSegmentHighlight(kind: HighlightKind, index: string | numbe
     box.className = `nr-hl nr-hl-${kind}`;
     // Horizontal padding only: vertical edges are already tiled so lines
     // meet exactly, and padding there would overlap them again.
+    box.style.left = `${r.left - 1}px`;
+    box.style.top = `${r.top}px`;
+    box.style.width = `${r.right - r.left + 2}px`;
+    box.style.height = `${r.bottom - r.top}px`;
+    layer.appendChild(box);
+  }
+}
+
+export function clearWordHighlight(): void {
+  document.querySelectorAll('.nr-hl-word').forEach((el) => el.remove());
+}
+
+/**
+ * Highlight the word the speech engine is saying. `spoken` is the sentence
+ * text given to the engine and (`start`, `length`) the reported word in it.
+ * Draws nothing when the word can't be located on the page, so the sentence
+ * highlight just stays on its own.
+ */
+export function paintWordHighlight(
+  index: string | number,
+  spoken: string,
+  start: number,
+  length: number
+): void {
+  clearWordHighlight();
+
+  const els = Array.from(document.querySelectorAll<HTMLElement>(`nr-sentence.nr-s${index}`));
+  const nodes = els.map((el) => el.firstChild).filter((n): n is Text => n instanceof Text);
+  if (nodes.length === 0 || nodes.length !== els.length) return;
+
+  const span = mapSpokenWord(spoken, nodes.map((n) => n.data), start, length);
+  if (!span) return;
+
+  const page = els[0].closest<HTMLElement>('[data-page-number]');
+  if (!page) return;
+
+  const range = document.createRange();
+  range.setStart(nodes[span.start.chunk], span.start.offset);
+  range.setEnd(nodes[span.end.chunk], span.end.offset + 1);
+
+  const pageBox = page.getBoundingClientRect();
+  const rects = mergeLineRects(
+    Array.from(range.getClientRects(), (b) => ({
+      left: b.left - pageBox.left,
+      top: b.top - pageBox.top,
+      right: b.right - pageBox.left,
+      bottom: b.bottom - pageBox.top,
+    }))
+  );
+
+  let layer = page.querySelector<HTMLElement>(`:scope > .${LAYER_CLASS}`);
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.className = LAYER_CLASS;
+    page.appendChild(layer);
+  }
+
+  for (const r of rects) {
+    const box = document.createElement('div');
+    box.className = 'nr-hl nr-hl-word';
     box.style.left = `${r.left - 1}px`;
     box.style.top = `${r.top}px`;
     box.style.width = `${r.right - r.left + 2}px`;

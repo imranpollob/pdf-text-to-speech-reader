@@ -6,7 +6,12 @@ import { TextLayerBuilder } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import { normalizeText } from '../lib/text-normalizer';
 import { resolveHoverAction } from '../lib/segment-hover';
-import { paintSegmentHighlight, isPointInSegment } from '../lib/segment-overlay';
+import {
+  paintSegmentHighlight,
+  isPointInSegment,
+  paintWordHighlight,
+  clearWordHighlight,
+} from '../lib/segment-overlay';
 import { useAudioStore } from '../store/use-audio-store';
 import type { TextSegment } from '../types';
 
@@ -403,6 +408,17 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
       document.removeEventListener('pointerout', handlePointerOut);
     };
   }, [playSegment]);
+
+  // Word-by-word highlight (only when the speech engine reports word boundaries)
+  const spokenWord = useAudioStore((state) => state.spokenWord);
+  useEffect(() => {
+    const segment = spokenWord ? storeSegments[spokenWord.segmentIndex] : undefined;
+    if (!spokenWord || !segment || playbackStatus !== 'playing') {
+      clearWordHighlight();
+      return;
+    }
+    paintWordHighlight(spokenWord.segmentIndex, segment.text, spokenWord.start, spokenWord.length);
+  }, [spokenWord, storeSegments, playbackStatus]);
 
   // Sync Highlight with Playback & Respect Auto-Scroll Toggle
   useEffect(() => {
