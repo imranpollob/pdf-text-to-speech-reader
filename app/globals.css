@@ -592,6 +592,17 @@ nr-sentence {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--highlight-border) 28%, transparent);
 }
 
+/* The word being "spoken" inside the highlighted preview sentence. */
+.reader-word {
+  border-radius: 0.3rem;
+  transition: background-color 160ms ease;
+}
+
+.reader-word.is-spoken {
+  background: color-mix(in srgb, var(--highlight-border) 60%, transparent);
+  box-shadow: 0 0 0 0.14em color-mix(in srgb, var(--highlight-border) 60%, transparent);
+}
+
 .preview-progress {
   height: 3px;
   overflow: hidden;

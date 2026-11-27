@@ -26,6 +26,12 @@ const PdfViewer = dynamic(
   { ssr: false }
 );
 
+const DEMO_SENTENCES = [
+  'The harbor town woke slowly as gulls circled the lighthouse.',
+  'ReadAloud reads each sentence aloud while every word lights up in time.',
+  'Select any sentence to jump straight to it, at your own pace.',
+];
+
 export default function Home() {
   const file = useAudioStore((state) => state.file);
   const setFile = useAudioStore((state) => state.setFile);
@@ -42,17 +48,31 @@ export default function Home() {
   const [formattedHtml, setFormattedHtml] = useState<string | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [demoIndex, setDemoIndex] = useState(0);
+  const [demoWord, setDemoWord] = useState(0);
+  const demoIndexRef = useRef(0);
+  const demoWordRef = useRef(0);
   const [demoPlaying, setDemoPlaying] = useState(true);
   const [inputTab, setInputTab] = useState<'upload' | 'paste'>('upload');
 
-  // Cycle the highlighting preview; stays still for reduced-motion users
+  // Cycle the highlighting preview: the word moves through the current
+  // sentence, then the next sentence starts. Stays still for reduced-motion users.
   useEffect(() => {
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setDemoPlaying(false);
       return;
     }
     if (!demoPlaying) return;
-    const id = window.setInterval(() => setDemoIndex((i) => (i + 1) % 3), 2200);
+    const id = window.setInterval(() => {
+      const wordCount = DEMO_SENTENCES[demoIndexRef.current].split(' ').length;
+      if (demoWordRef.current + 1 < wordCount) {
+        demoWordRef.current += 1;
+      } else {
+        demoWordRef.current = 0;
+        demoIndexRef.current = (demoIndexRef.current + 1) % DEMO_SENTENCES.length;
+        setDemoIndex(demoIndexRef.current);
+      }
+      setDemoWord(demoWordRef.current);
+    }, 260);
     return () => window.clearInterval(id);
   }, [demoPlaying]);
 
@@ -167,7 +187,7 @@ export default function Home() {
     },
     {
       q: 'Are my documents uploaded?',
-      a: 'No. Files are parsed locally in your browser. The optional Kokoro voices only contact the voice-server address you enter in the app.',
+      a: 'No. Files are parsed locally in your browser. The optional local voice model only talks to a small server running on your own computer (localhost).',
     },
     {
       q: 'Which formats are supported?',
@@ -192,8 +212,8 @@ export default function Home() {
             {/* Hero with the tool */}
             <section aria-label="ReadAloud" className="hero-section w-full text-center flex flex-col items-center pt-10 sm:pt-14">
               <p className="text-base font-semibold text-primary">Listen, Read, Follow Along.</p>
-              <h1 className="mt-3 font-heading text-3xl sm:text-4xl md:text-[2.75rem] leading-[1.1] font-extrabold text-foreground tracking-tight">
-                Listen to any document, <span className="headline-accent">sentence by sentence.</span>
+              <h1 className="mt-3 text-balance font-heading text-3xl sm:text-4xl md:text-[2.75rem] leading-[1.1] font-extrabold text-foreground tracking-tight">
+                Listen to any document, <span className="headline-accent">word by word.</span>
               </h1>
               <p className="mt-4 text-lg sm:text-xl text-muted max-w-xl mx-auto leading-relaxed">
                 Upload a file or paste text, then listen hands-free.
@@ -343,26 +363,30 @@ export default function Home() {
                   </button>
                 </div>
                 <p className="reader-copy text-lg sm:text-xl leading-[1.85] text-foreground">
-                  {[
-                    'The harbor town woke slowly as gulls circled the lighthouse.',
-                    'ReadAloud reads each sentence aloud while the words light up in time.',
-                    'Select any sentence to jump straight to it, at your own pace.',
-                  ].map((s, i) => (
+                  {DEMO_SENTENCES.map((s, i) => (
                     <span
                       key={s}
                       aria-current={demoIndex === i ? 'true' : undefined}
                       className={cn('reader-sentence', demoIndex === i && 'is-highlighted')}
                     >
-                      {s}{' '}
+                      {demoIndex === i
+                        ? s.split(' ').map((word, w, all) => (
+                            <React.Fragment key={w}>
+                              <span className={cn('reader-word', demoWord === w && 'is-spoken')}>{word}</span>
+                              {w < all.length - 1 ? ' ' : ''}
+                            </React.Fragment>
+                          ))
+                        : s}
+                      {' '}
                     </span>
                   ))}
                 </p>
                 <div className="preview-progress mt-6" role="presentation" aria-hidden="true">
-                  <span style={{ width: `${((demoIndex + 1) / 3) * 100}%` }} />
+                  <span style={{ width: `${((demoIndex + 1) / DEMO_SENTENCES.length) * 100}%` }} />
                 </div>
               </div>
               <p className="helper-copy mt-4 text-center text-sm">
-                Sentence highlighting · Private, in-browser · Adjustable voice and speed
+                Sentence &amp; word highlighting · Private, in-browser · Adjustable voice and speed
               </p>
             </section>
 

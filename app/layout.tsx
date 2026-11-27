@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://imranpollob.github.io/pdf-text-to-speech-reader/"),
   title: "ReadAloud: PDF & Text to Speech with Synchronized Highlighting",
   description:
-    "ReadAloud is a free PDF & text to speech reader for PDF, DOCX, TXT and Markdown files or pasted text, with synchronized sentence highlighting. Files are parsed locally in your browser.",
+    "ReadAloud is a free PDF & text to speech reader for PDF, DOCX, TXT and Markdown files or pasted text, with synchronized sentence and word highlighting. Files are parsed locally in your browser.",
   keywords: [
     "PDF text to speech",
     "paste text to speech",
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     "neural speech synthesis",
     "kokoro TTS",
     "accessible document reader",
-    "synchronized sentence highlighting",
+    "synchronized sentence and word highlighting",
     "read aloud online",
     "speech reader",
   ],
@@ -75,7 +75,7 @@ export const metadata: Metadata = {
     url: "https://imranpollob.github.io/pdf-text-to-speech-reader/",
     title: "ReadAloud: PDF & Text to Speech with Synchronized Highlighting",
     description:
-      "ReadAloud reads PDF, DOCX, TXT and Markdown files or pasted text aloud with synchronized sentence highlighting. Free, no account, in your browser.",
+      "ReadAloud reads PDF, DOCX, TXT and Markdown files or pasted text aloud with synchronized sentence and word highlighting. Free, no account, in your browser.",
     siteName: "ReadAloud",
     images: [
       {
@@ -91,7 +91,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "ReadAloud: PDF & Text to Speech with Synchronized Highlighting",
     description:
-      "ReadAloud reads PDF, DOCX, TXT and Markdown files or pasted text aloud with synchronized sentence highlighting. Free, no account, in your browser.",
+      "ReadAloud reads PDF, DOCX, TXT and Markdown files or pasted text aloud with synchronized sentence and word highlighting. Free, no account, in your browser.",
     images: ["./og-image.png"],
     creator: "@imranpollob",
   },
@@ -116,7 +116,7 @@ const jsonLd = {
       name: "ReadAloud",
       url: "https://imranpollob.github.io/pdf-text-to-speech-reader/",
       description:
-        "Free reader for PDF, DOCX, TXT and Markdown files and pasted text, with synchronized sentence highlighting and browser or optional local Kokoro voices. Document files are parsed in the browser.",
+        "Free reader for PDF, DOCX, TXT and Markdown files and pasted text, with synchronized sentence and word highlighting and browser or optional local Kokoro voices. Document files are parsed in the browser.",
       image: "https://imranpollob.github.io/pdf-text-to-speech-reader/og-image.png",
       applicationCategory: "MultimediaApplication",
       operatingSystem: "Any",
@@ -132,7 +132,7 @@ const jsonLd = {
       },
       featureList: [
         "PDF and plain text reading",
-        "Synchronized sentence highlighting",
+        "Synchronized sentence and word highlighting",
         "Select any sentence to jump playback",
         "Auto-scroll to follow along automatically",
         "Adjustable playback speed from 0.75× to 2×",
@@ -156,7 +156,7 @@ const jsonLd = {
           name: "Are my documents uploaded?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "No. Files are parsed locally in your browser. The optional Kokoro voices only contact the voice-server address you enter in the app.",
+            text: "No. Files are parsed locally in your browser. The optional local voice model only talks to a small server running on your own computer (localhost).",
           },
         },
         {
