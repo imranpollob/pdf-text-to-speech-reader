@@ -19,6 +19,120 @@ interface VoiceSheetProps {
   triggerRef: React.RefObject<HTMLButtonElement | null>;
 }
 
+const REPO_URL = 'https://github.com/imranpollob/pdf-text-to-speech-reader';
+const UV_INSTALL_URL = 'https://docs.astral.sh/uv/getting-started/installation/';
+
+type LocalVoiceStatus = 'checking' | 'offline' | 'no-model' | 'ready';
+
+/** A shell command with a copy button. */
+const CommandBox: React.FC<{ command: string }> = ({ command }) => {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard can be unavailable; the text is still selectable.
+    }
+  };
+
+  return (
+    <div className="flex items-stretch gap-1.5">
+      <code className="flex-1 min-w-0 text-xs bg-background px-2.5 py-1.5 rounded border border-border font-mono text-primary select-all break-all">
+        {command}
+      </code>
+      <button
+        type="button"
+        onClick={copy}
+        className="shrink-0 px-2 text-[11px] font-semibold rounded border border-border bg-background text-muted hover:text-foreground hover:border-primary transition-colors cursor-pointer"
+        aria-label={`Copy command: ${command}`}
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
+};
+
+/** Setup guide shown on the "Local voice model" tab when no server answers. */
+const LocalVoiceGuide: React.FC<{
+  status: 'offline' | 'no-model';
+  serverUrl: string;
+  onCheckAgain: () => void;
+}> = ({ status, serverUrl, onCheckAgain }) => (
+  <div className="p-3 bg-surface-hover border border-border rounded-xl flex flex-col gap-3 text-left">
+    {status === 'offline' ? (
+      <>
+        <div>
+          <div className="text-sm font-semibold text-foreground">
+            High-quality voices that run on your computer
+          </div>
+          <p className="text-xs text-muted leading-relaxed mt-1">
+            Kokoro is a free neural voice model. It runs on your own machine, so there&rsquo;s no
+            account and your text never leaves your computer. One-time setup, about 5 minutes:
+          </p>
+        </div>
+
+        <ol className="flex flex-col gap-3 m-0 p-0 list-none text-xs text-foreground">
+          <li className="flex flex-col gap-1.5">
+            <span className="font-semibold">
+              1. Install <span className="font-mono">uv</span> (a small tool that runs the server)
+            </span>
+            <a
+              href={UV_INSTALL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline underline-offset-2"
+            >
+              Open the uv install page
+            </a>
+          </li>
+          <li className="flex flex-col gap-1.5">
+            <span className="font-semibold">2. Download the voice server</span>
+            <CommandBox command={`git clone ${REPO_URL}`} />
+            <CommandBox command="cd pdf-text-to-speech-reader/server" />
+          </li>
+          <li className="flex flex-col gap-1.5">
+            <span className="font-semibold">3. Start it</span>
+            <CommandBox command="uv run python main.py" />
+            <span className="text-muted leading-relaxed">
+              The first start downloads the voice model (about 335 MB). Wait until the terminal
+              says &ldquo;Kokoro model loaded&rdquo;, then check again.
+            </span>
+          </li>
+        </ol>
+      </>
+    ) : (
+      <div>
+        <div className="text-sm font-semibold text-foreground">
+          The voice server is running, but its model isn&rsquo;t loaded
+        </div>
+        <p className="text-xs text-muted leading-relaxed mt-1">
+          The first start downloads the model (about 335 MB) and can take a few minutes. Watch the
+          terminal where the server is running: once it says &ldquo;Kokoro model loaded&rdquo;,
+          check again. If it printed an error instead, fix that and restart the server.
+        </p>
+      </div>
+    )}
+
+    <div className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={onCheckAgain}
+        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white border-0 cursor-pointer hover:opacity-90 transition-opacity"
+      >
+        Check again
+      </button>
+      <span className="text-[11px] text-muted truncate">Looking for {serverUrl}</span>
+    </div>
+
+    <p className="text-[11px] text-muted m-0">
+      Optional. Browser voices work without any setup.
+    </p>
+  </div>
+);
+
 export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, triggerRef }) => {
   const ttsEngine = useAudioStore((s) => s.ttsEngine);
   const setTtsEngine = useAudioStore((s) => s.setTtsEngine);
@@ -32,7 +146,8 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
   const [searchQuery, setSearchQuery] = useState('');
   const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [kokoroVoices, setKokoroVoices] = useState<string[]>([]);
-  const [isLoadingKokoro, setIsLoadingKokoro] = useState(false);
+  const [localStatus, setLocalStatus] = useState<LocalVoiceStatus>('checking');
+  const [localCheck, setLocalCheck] = useState(0);
   const sheetRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -69,30 +184,38 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
     };
   }, [selectedVoice, setSelectedVoice]);
 
-  // Fetch Kokoro voices when open
+  // Ask the local voice server for its voices when the sheet opens (or on "Check again").
+  // 503 means the server is up but has no model loaded yet; a network error means it isn't running.
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
     queueMicrotask(() => {
-      if (active) setIsLoadingKokoro(true);
+      if (active) setLocalStatus('checking');
     });
 
     fetch(`${kokoroServerUrl}/voices`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (active) setKokoroVoices(data.voices ?? []);
+      .then(async (r) => {
+        if (!active) return;
+        if (!r.ok) {
+          setKokoroVoices([]);
+          setLocalStatus(r.status === 503 ? 'no-model' : 'offline');
+          return;
+        }
+        const data = await r.json();
+        const voices: string[] = data.voices ?? [];
+        setKokoroVoices(voices);
+        setLocalStatus(voices.length > 0 ? 'ready' : 'no-model');
       })
       .catch(() => {
-        if (active) setKokoroVoices([]);
-      })
-      .finally(() => {
-        if (active) setIsLoadingKokoro(false);
+        if (!active) return;
+        setKokoroVoices([]);
+        setLocalStatus('offline');
       });
 
     return () => {
       active = false;
     };
-  }, [isOpen, kokoroServerUrl]);
+  }, [isOpen, kokoroServerUrl, localCheck]);
 
   // Close on outside click
   useEffect(() => {
@@ -165,7 +288,7 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
               <h3 className="font-heading font-bold text-foreground text-base leading-tight">
                 Speech Voice
               </h3>
-              <p className="text-xs text-muted">Select neural or browser voice</p>
+              <p className="text-xs text-muted">Browser voices or a local voice model</p>
             </div>
           </div>
           <button
@@ -211,10 +334,7 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
             }}
           >
             <BotIcon size={14} />
-            <span>Kokoro Neural</span>
-            <span className="bg-primary/20 text-primary text-[10px] px-1.5 py-0.2 rounded-full font-bold">
-              HD
-            </span>
+            <span>Local voice model</span>
           </button>
         </div>
 
@@ -229,7 +349,7 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
             type="text"
             className="w-full pl-9 pr-8 py-2 text-sm rounded-lg border border-border bg-background text-foreground outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
             placeholder={
-              activeTab === 'browser' ? 'Search by name or language…' : 'Search Kokoro neural voices…'
+              activeTab === 'browser' ? 'Search by name or language…' : 'Search local voices…'
             }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -285,30 +405,18 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
               </div>
             )
           ) : (
-            // Kokoro Tab
-            isLoadingKokoro ? (
+            // Local voice model tab
+            localStatus === 'checking' ? (
               <div className="py-10 flex flex-col items-center justify-center text-muted gap-2">
                 <div className="w-7 h-7 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
-                <span className="text-xs">Connecting to Kokoro Neural Server…</span>
+                <span className="text-xs">Looking for your local voice server…</span>
               </div>
-            ) : kokoroVoices.length === 0 ? (
-              <div className="py-6 px-3 bg-surface-hover border border-border rounded-xl text-center flex flex-col items-center gap-2">
-                <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center">
-                  <BotIcon size={20} />
-                </div>
-                <div className="text-sm font-semibold text-foreground">
-                  Kokoro Neural Server Offline
-                </div>
-                <p className="text-xs text-muted leading-relaxed max-w-[280px]">
-                  Local Python server is not currently running. Run in terminal:
-                </p>
-                <code className="text-xs bg-background px-2.5 py-1.5 rounded border border-border font-mono text-primary select-all">
-                  uv run python main.py
-                </code>
-                <p className="text-xs text-muted mt-1">
-                  Browser voices are active and work out of the box!
-                </p>
-              </div>
+            ) : localStatus === 'offline' || localStatus === 'no-model' ? (
+              <LocalVoiceGuide
+                status={localStatus}
+                serverUrl={kokoroServerUrl}
+                onCheckAgain={() => setLocalCheck((n) => n + 1)}
+              />
             ) : filteredKokoro.length > 0 ? (
               filteredKokoro.map((v) => {
                 const isSelected = ttsEngine === 'kokoro' && kokoroVoice === v;

@@ -4,11 +4,9 @@ Kokoro TTS Backend Server
 A lightweight FastAPI server that wraps kokoro-onnx for text-to-speech generation.
 
 Setup (using uv):
-  1. uv sync
-  2. Download model files into this directory:
-       wget https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0/kokoro-v1.0.onnx
-       wget https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0/voices-v1.0.bin
-  3. uv run python main.py
+  uv run python main.py
+
+The first start downloads the two model files (~335 MB) into this directory.
 """
 
 from contextlib import asynccontextmanager
@@ -22,6 +20,8 @@ import numpy as np
 from kokoro_onnx import Kokoro
 import os
 
+from download import ensure_models
+
 # Resolve paths relative to this script's directory so the server works
 # regardless of which directory it is launched from.
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,31 +33,31 @@ VOICES_PATH = os.environ.get(
     "KOKORO_VOICES_PATH", os.path.join(_HERE, "voices-v1.0.bin")
 )
 
+_RELEASE = "https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0"
+MODEL_URL = os.environ.get("KOKORO_MODEL_URL", f"{_RELEASE}/kokoro-v1.0.onnx")
+VOICES_URL = os.environ.get("KOKORO_VOICES_URL", f"{_RELEASE}/voices-v1.0.bin")
+
 kokoro: Kokoro | None = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global kokoro
+    # First start: fetch the model files so no manual download is needed.
+    ensure_models(MODEL_PATH, MODEL_URL, VOICES_PATH, VOICES_URL)
     missing = [p for p in (MODEL_PATH, VOICES_PATH) if not os.path.exists(p)]
     if missing:
-        print("\n❌ Missing model files:")
+        print("\nMissing model files:")
         for p in missing:
             print(f"   {p}")
-        print("\nDownload them into the server/ directory:")
-        print(
-            "   curl -L -o server/kokoro-v1.0.onnx  https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0/kokoro-v1.0.onnx"
-        )
-        print(
-            "   curl -L -o server/voices-v1.0.bin   https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0/voices-v1.0.bin"
-        )
     else:
         try:
             kokoro = Kokoro(MODEL_PATH, VOICES_PATH)
             voices = sorted(kokoro.get_voices())
-            print(f"✅ Kokoro model loaded — {len(voices)} voices available")
+            # Plain ASCII: emoji here crash print() when stdout is redirected on Windows.
+            print(f"Kokoro model loaded - {len(voices)} voices available")
         except Exception as e:
-            print(f"⚠️  Failed to load Kokoro model: {e}")
+            print(f"Failed to load Kokoro model: {e}")
     yield
 
 
