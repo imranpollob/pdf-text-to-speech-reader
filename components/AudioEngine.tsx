@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useAudioStore } from '../store/use-audio-store';
+import { wordAtProgress } from '../lib/word-timing';
 
 const hashString = (str: string) => {
   let hash = 0;
@@ -18,6 +19,7 @@ export const AudioEngine = () => {
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const lastHashRef = useRef<string | null>(null);
   const lastUrlRef = useRef<string | null>(null);
+  const rafRef = useRef(0);
 
   // Subscribe to store state
   const currentSegmentIndex = useAudioStore(state => state.currentSegmentIndex);
@@ -32,7 +34,37 @@ export const AudioEngine = () => {
   useEffect(() => {
     if (!audioRef.current) {
       const audio = new Audio();
+
+      // Word highlight for the local voice model: it returns a finished audio
+      // file with no word timings, so estimate the word from playback progress.
+      const stopWordTracking = () => {
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      };
+      const trackWord = () => {
+        const { segments, currentSegmentIndex, spokenWord, setSpokenWord } = useAudioStore.getState();
+        const segment = segments[currentSegmentIndex];
+        if (segment && audio.duration > 0) {
+          const word = wordAtProgress(segment.text, audio.currentTime / audio.duration);
+          if (
+            word &&
+            (!spokenWord || spokenWord.segmentIndex !== currentSegmentIndex || spokenWord.start !== word.start)
+          ) {
+            setSpokenWord({ segmentIndex: currentSegmentIndex, ...word });
+          }
+        }
+        rafRef.current = requestAnimationFrame(trackWord);
+      };
+      audio.onplaying = () => {
+        stopWordTracking();
+        rafRef.current = requestAnimationFrame(trackWord);
+      };
+      audio.onpause = stopWordTracking;
+      audio.onemptied = stopWordTracking;
+
       audio.onended = () => {
+        stopWordTracking();
+        useAudioStore.getState().setSpokenWord(null);
         next();
       };
       audio.onerror = (e) => {
@@ -91,6 +123,9 @@ export const AudioEngine = () => {
         })();
         return;
       }
+
+      // New segment: drop the previous segment's word until playback starts
+      useAudioStore.getState().setSpokenWord(null);
 
       // New segment — clean up old URL
       if (lastUrlRef.current) {
@@ -166,6 +201,8 @@ export const AudioEngine = () => {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
       if (lastUrlRef.current) {
         try { URL.revokeObjectURL(lastUrlRef.current); } catch { }
         lastUrlRef.current = null;
