@@ -731,3 +731,14 @@ nr-sentence {
 .formatted-document .document-segment.playing {
   background: var(--highlight-hover);
 }
+
+/* Reload with an open document: show a placeholder instead of flashing the homepage. */
+.restore-placeholder {
+  display: none;
+}
+html[data-restoring] .restore-placeholder {
+  display: flex;
+}
+html[data-restoring] .home-view {
+  display: none;
+}

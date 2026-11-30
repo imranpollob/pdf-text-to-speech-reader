@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { AudioState, TextSegment, TtsEngine } from '../types';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
+import { clearSession } from '../lib/reading-session';
 
 // Simple string hash for caching
 const hashString = (str: string) => {
@@ -28,6 +29,12 @@ interface AudioStore extends AudioState {
   audioCache: Map<string, Blob>;
   hydrated: boolean;
   hydrate: () => void;
+  /** True after a reload restored the reading position: the next resume starts that sentence afresh. */
+  restoredPause: boolean;
+  /** Puts the reader paused on a sentence (used when a reload reopens a document). */
+  restorePosition: (index: number) => void;
+  /** Closes the open document, forgets the saved copy and returns to the homepage. */
+  closeDocument: () => void;
 }
 
 export const useAudioStore = create<AudioStore>((set, get) => ({
@@ -40,6 +47,27 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
   audioCache: new Map(),
   file: null,
   documentTitle: null,
+  restoredPause: false,
+
+  restorePosition: (index: number) => set(state => ({
+    currentSegmentIndex: Math.max(0, Math.min(index, state.segments.length - 1)),
+    playbackStatus: 'paused',
+    restoredPause: true,
+  })),
+
+  closeDocument: () => {
+    void clearSession();
+    set({
+      file: null,
+      documentTitle: null,
+      segments: [],
+      currentSegmentIndex: 0,
+      playbackStatus: 'idle',
+      restoredPause: false,
+      currentPage: 1,
+      totalPages: 1,
+    });
+  },
 
   // Speed
   playbackSpeed: 1.0,
@@ -156,7 +184,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
   setPlaybackStatus: (status) => set({ playbackStatus: status }),
 
   loadSegments: (segments: TextSegment[]) =>
-    set({ segments, currentSegmentIndex: 0, playbackStatus: 'idle' }),
+    set({ segments, currentSegmentIndex: 0, playbackStatus: 'idle', restoredPause: false }),
 
   updateSegmentsWithoutReset: (segments: TextSegment[]) =>
     set(state => ({
@@ -168,7 +196,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
     const { segments, ttsEngine, audioCache, kokoroVoice, kokoroSpeed, kokoroServerUrl } = get();
     if (index < 0 || index >= segments.length) return;
 
-    set({ currentSegmentIndex: index, playbackStatus: 'loading' });
+    set({ currentSegmentIndex: index, playbackStatus: 'loading', restoredPause: false });
 
     const segment = segments[index];
     const hash = hashString(segment.text);
@@ -244,6 +272,12 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
   },
 
   resume: () => {
+    const { restoredPause, currentSegmentIndex, playSegment } = get();
+    // Nothing was spoken since the reload, so fetch/speak this sentence from the start.
+    if (restoredPause) {
+      playSegment(currentSegmentIndex);
+      return;
+    }
     set({ playbackStatus: 'playing' });
   },
 

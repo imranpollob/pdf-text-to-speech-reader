@@ -210,6 +210,10 @@ export default function RootLayout({
                   var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
                   var theme = saved || (prefersDark ? 'dark' : 'light');
                   document.documentElement.setAttribute('data-theme', theme);
+                  // A document was open before this reload: hide the homepage until it is reopened.
+                  if (localStorage.getItem('readaloud-open-document') === '1') {
+                    document.documentElement.setAttribute('data-restoring', '');
+                  }
                 } catch (e) {}
               })();
             `,

@@ -10,6 +10,14 @@ import { PageNavigator } from '../components/PageNavigator';
 import { useAudioStore } from '../store/use-audio-store';
 import { normalizeRawText } from '../lib/text-normalizer';
 import { readDocumentFile } from '../lib/document-import';
+import {
+  clearSession,
+  hasSessionFlag,
+  loadSession,
+  saveDocument,
+  savePosition,
+  savedDocumentName,
+} from '../lib/reading-session';
 import { cn } from '../lib/cn';
 import {
   UploadCloudIcon,
@@ -37,6 +45,7 @@ export default function Home() {
   const setFile = useAudioStore((state) => state.setFile);
   const setDocumentTitle = useAudioStore((state) => state.setDocumentTitle);
   const loadSegments = useAudioStore((state) => state.loadSegments);
+  const restorePosition = useAudioStore((state) => state.restorePosition);
   const segments = useAudioStore((state) => state.segments);
   const playbackSpeed = useAudioStore((state) => state.playbackSpeed);
 
@@ -53,6 +62,10 @@ export default function Home() {
   const demoWordRef = useRef(0);
   const [demoPlaying, setDemoPlaying] = useState(true);
   const [inputTab, setInputTab] = useState<'upload' | 'paste'>('upload');
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
+  // Sentence to return to once the restored document's sentences exist.
+  const pendingRestoreIndexRef = useRef<number | null>(null);
+  const restoreDoneRef = useRef(false);
 
   // Cycle the highlighting preview: the word moves through the current
   // sentence, then the next sentence starts. Stays still for reduced-motion users.
@@ -76,21 +89,118 @@ export default function Home() {
     return () => window.clearInterval(id);
   }, [demoPlaying]);
 
-  // Pasted text is never stored; clear anything saved by earlier versions.
+  // Earlier versions kept a pasted-text draft in localStorage; drop it.
   useEffect(() => {
     try {
       localStorage.removeItem(TEXT_CACHE_KEY);
     } catch { }
   }, []);
 
+  // Reopen the document that was open before a reload, paused where reading stopped.
+  useEffect(() => {
+    let cancelled = false;
+    const finish = () => {
+      restoreDoneRef.current = true;
+      document.documentElement.removeAttribute('data-restoring');
+    };
+    if (!hasSessionFlag()) {
+      finish();
+      return;
+    }
+    (async () => {
+      let name: string | null = null;
+      try {
+        const session = await loadSession();
+        if (cancelled) return;
+        if (!session) {
+          await clearSession();
+          return;
+        }
+        const { doc, position } = session;
+        name = savedDocumentName(doc);
+        pendingRestoreIndexRef.current = position?.segmentIndex ?? 0;
+
+        if (doc.kind === 'pdf') {
+          setFile(new File([doc.file], doc.name, { type: doc.type, lastModified: doc.lastModified }));
+        } else {
+          const segs = normalizeRawText(doc.text);
+          if (!segs.length) throw new Error('The saved document has no readable text.');
+          setFile(null);
+          setTextInput(doc.text);
+          setFormattedHtml(doc.html);
+          setDocumentTitle(doc.title);
+          loadSegments(segs);
+          setTextLoaded(true);
+        }
+      } catch (error) {
+        console.warn('Could not reopen the saved document:', error);
+        pendingRestoreIndexRef.current = null;
+        await clearSession();
+        if (!cancelled) {
+          setRestoreNotice(
+            name
+              ? `Couldn’t reopen “${name}”. Please open it again.`
+              : 'Couldn’t reopen your last document. Please open it again.'
+          );
+        }
+      } finally {
+        if (!cancelled) finish();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [setFile, setDocumentTitle, loadSegments]);
+
+  // Once the restored document has its sentences, return to the saved one.
+  useEffect(() => {
+    const index = pendingRestoreIndexRef.current;
+    if (index === null || segments.length === 0) return;
+    pendingRestoreIndexRef.current = null;
+    restorePosition(index);
+    const target = Math.min(index, segments.length - 1);
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(
+        `.nr-s${target}, #text-seg-${target}, #document-seg-${target}`
+      );
+      el?.scrollIntoView({ block: 'center' });
+    });
+  }, [segments, restorePosition]);
+
+  // Remember the current sentence so a reload comes back to it.
+  useEffect(() => {
+    let timer: number | undefined;
+    const unsubscribe = useAudioStore.subscribe((state, prev) => {
+      if (state.currentSegmentIndex === prev.currentSegmentIndex) return;
+      if (!restoreDoneRef.current || pendingRestoreIndexRef.current !== null) return;
+      if (state.segments.length === 0) return;
+      window.clearTimeout(timer);
+      const segmentIndex = state.currentSegmentIndex;
+      timer = window.setTimeout(() => void savePosition({ segmentIndex }), 400);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      unsubscribe();
+    };
+  }, []);
+
   const openDocumentFile = async (selected: File) => {
     const extension = selected.name.split('.').pop()?.toLowerCase();
     setFileError(null);
+    setRestoreNotice(null);
+    pendingRestoreIndexRef.current = null;
 
     if (extension === 'pdf' || selected.type === 'application/pdf') {
       setFormattedHtml(null);
       setFile(selected);
       setTextLoaded(false);
+      void saveDocument({
+        kind: 'pdf',
+        file: selected,
+        name: selected.name,
+        type: selected.type || 'application/pdf',
+        lastModified: selected.lastModified,
+      });
       return;
     }
 
@@ -106,6 +216,7 @@ export default function Home() {
       setDocumentTitle(selected.name);
       loadSegments(segs);
       setTextLoaded(true);
+      void saveDocument({ kind: 'text', text: imported.text, html: imported.html, title: selected.name });
     } catch (error) {
       setFileError(error instanceof Error ? error.message : 'Could not read this document.');
     } finally {
@@ -121,15 +232,21 @@ export default function Home() {
 
   const handleTextLoad = () => {
     if (!textInput.trim()) return;
+    setRestoreNotice(null);
+    pendingRestoreIndexRef.current = null;
     setFormattedHtml(null);
     const segs = normalizeRawText(textInput);
-    setDocumentTitle('Pasted Text Document');
+    const title = 'Pasted Text Document';
+    setDocumentTitle(title);
     loadSegments(segs);
     setTextLoaded(true);
     setFile(null); // Clear PDF if any
+    void saveDocument({ kind: 'text', text: textInput, html: null, title });
   };
 
+  // Leaving the reader to edit the text closes the document.
   const handleTextEdit = () => {
+    void clearSession();
     setFormattedHtml(null);
     setTextLoaded(false);
     loadSegments([]);
@@ -187,7 +304,7 @@ export default function Home() {
     },
     {
       q: 'Are my documents uploaded?',
-      a: 'No. Files are parsed locally in your browser. The optional local voice model only talks to a small server running on your own computer (localhost).',
+      a: 'No. Files are parsed locally in your browser. The open document is kept in this browser so a reload reopens it, and is deleted when you close it. The optional local voice model only talks to a small server running on your own computer (localhost).',
     },
     {
       q: 'Which formats are supported?',
@@ -207,8 +324,14 @@ export default function Home() {
           showEmptyState && 'max-w-7xl pt-4 sm:pt-6 pb-0'
         )}
       >
+        {showEmptyState && (
+          <div className="restore-placeholder w-full flex-col items-center justify-center gap-3 py-24" role="status">
+            <div className="w-10 h-10 rounded-full border-[3px] border-primary/20 border-t-primary animate-spin" />
+            <p className="text-base text-muted">Reopening your document…</p>
+          </div>
+        )}
         {showEmptyState ? (
-          <div className="w-full max-w-[760px] mx-auto flex flex-col items-center animate-fade-in-slow pb-6">
+          <div className="home-view w-full max-w-[760px] mx-auto flex flex-col items-center animate-fade-in-slow pb-6">
             {/* Hero with the tool */}
             <section aria-label="ReadAloud" className="hero-section w-full text-center flex flex-col items-center pt-10 sm:pt-14">
               <p className="text-base font-semibold text-primary">Listen, Read, Follow Along.</p>
@@ -218,6 +341,12 @@ export default function Home() {
               <p className="mt-4 text-lg sm:text-xl text-muted max-w-xl mx-auto leading-relaxed">
                 Upload a file or paste text, then listen hands-free.
               </p>
+
+              {restoreNotice && (
+                <p role="alert" className="mt-6 w-full rounded-xl border border-error/40 bg-error/10 px-4 py-3 text-base text-foreground">
+                  {restoreNotice}
+                </p>
+              )}
 
               {/* Single input card with tabs */}
               <div className="homepage-input-card mt-8 w-full text-left border rounded-[1.75rem] p-5 sm:p-7">

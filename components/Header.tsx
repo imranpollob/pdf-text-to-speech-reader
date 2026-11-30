@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useAudioStore } from '../store/use-audio-store';
 import { cn } from '../lib/cn';
 import {
-  ArrowLeftIcon,
+  CloseIcon,
   ZoomInIcon,
   ZoomOutIcon,
   FitWidthIcon,
@@ -16,10 +16,9 @@ import {
 
 export default function Header() {
   const file = useAudioStore((s) => s.file);
-  const setFile = useAudioStore((s) => s.setFile);
+  const closeDocument = useAudioStore((s) => s.closeDocument);
   const documentTitle = useAudioStore((s) => s.documentTitle);
   const segments = useAudioStore((s) => s.segments);
-  const loadSegments = useAudioStore((s) => s.loadSegments);
   const currentSegmentIndex = useAudioStore((s) => s.currentSegmentIndex);
   const playbackSpeed = useAudioStore((s) => s.playbackSpeed);
   const scale = useAudioStore((s) => s.scale);
@@ -71,8 +70,7 @@ export default function Header() {
   const currentZoomPercent = Math.round((scale / 1.5) * 100);
 
   const handleGoHome = () => {
-    setFile(null);
-    loadSegments([]);
+    if (hasContent) closeDocument();
   };
 
   // Estimated reading time listened and total (150 words/min speech rate adjusted for playback speed)
@@ -157,11 +155,12 @@ export default function Header() {
                 <button
                   type="button"
                   className="inline-flex items-center gap-1 bg-primary-subtle text-primary border-0 rounded-full px-2 py-0.5 text-xs font-semibold cursor-pointer transition-colors hover:bg-primary hover:text-white"
-                  title="Close document and return to upload"
+                  title="Close document and return to the homepage"
+                  aria-label="Close document"
                   onClick={handleGoHome}
                 >
-                  <ArrowLeftIcon size={12} />
-                  <span>Back</span>
+                  <CloseIcon size={12} />
+                  <span>Close</span>
                 </button>
 
                 <div className="flex items-baseline gap-1 text-xs overflow-hidden">
