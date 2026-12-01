@@ -10,7 +10,6 @@ import {
   PauseIcon,
   SkipBackIcon,
   SkipForwardIcon,
-  StopIcon,
   HeadphonesIcon,
   SpeedIcon,
   AutoScrollIcon,
@@ -25,7 +24,6 @@ export const PlayerBar: React.FC = () => {
   const play = useAudioStore((s) => s.play);
   const pause = useAudioStore((s) => s.pause);
   const resume = useAudioStore((s) => s.resume);
-  const stop = useAudioStore((s) => s.stop);
   const next = useAudioStore((s) => s.next);
   const prev = useAudioStore((s) => s.playSegment);
   const currentSegmentIndex = useAudioStore((s) => s.currentSegmentIndex);
@@ -199,14 +197,14 @@ export const PlayerBar: React.FC = () => {
       className={cn(
         'fixed z-[1000] transition-all duration-300 animate-slide-up',
         'bottom-0 left-0 right-0 w-full',
-        'p-2 sm:p-3 md:pb-4 flex justify-center pointer-events-none'
+        'p-2 sm:p-2.5 md:pb-3 flex justify-center pointer-events-none'
       )}
     >
       <div
         className={cn(
           'pointer-events-auto w-full max-w-2xl mx-auto',
           'bg-navbar/95 backdrop-blur-xl border border-navbar-border shadow-2xl',
-          'rounded-2xl sm:rounded-full px-3 py-2 sm:px-4 sm:py-2.5',
+          'rounded-2xl sm:rounded-full px-2.5 py-1.5 sm:px-3 sm:py-1.5',
           'transition-all duration-200'
         )}
       >
@@ -223,7 +221,7 @@ export const PlayerBar: React.FC = () => {
               <button
                 type="button"
                 className={cn(
-                  'h-9 w-9 rounded-xl sm:rounded-full border flex items-center justify-center cursor-pointer transition-all duration-150',
+                  'h-8 w-8 rounded-xl sm:rounded-full border flex items-center justify-center cursor-pointer transition-all duration-150',
                   isSettingsOpen
                     ? 'bg-navbar-control-hover border-primary text-primary shadow-xs'
                     : 'bg-navbar-control border-navbar-control-border text-muted hover:text-foreground hover:border-primary/50'
@@ -302,7 +300,7 @@ export const PlayerBar: React.FC = () => {
               <button
                 ref={voiceTriggerRef}
                 type="button"
-                className="h-9 px-2.5 sm:px-3 rounded-xl sm:rounded-full bg-navbar-control border border-navbar-control-border text-foreground hover:border-primary hover:text-primary flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all duration-150 max-w-[120px] sm:max-w-[170px]"
+                className="h-8 px-2.5 sm:px-3 rounded-xl sm:rounded-full bg-navbar-control border border-navbar-control-border text-foreground hover:border-primary hover:text-primary flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all duration-150 max-w-[120px] sm:max-w-[170px]"
                 title="Select Voice"
                 aria-expanded={isVoiceOpen}
                 onClick={() => setIsVoiceOpen(!isVoiceOpen)}
@@ -319,11 +317,11 @@ export const PlayerBar: React.FC = () => {
             </div>
           </div>
 
-          {/* Center transport buttons: Prev, Big Play/Pause, Next, Stop */}
+          {/* Center transport buttons: Prev, Big Play/Pause, Next */}
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center bg-navbar-control border border-navbar-control-border text-foreground hover:bg-navbar-control-hover hover:text-primary hover:border-primary transition-all active:scale-95 cursor-pointer disabled:opacity-40"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center bg-navbar-control border border-navbar-control-border text-foreground hover:bg-navbar-control-hover hover:text-primary hover:border-primary transition-all active:scale-95 cursor-pointer disabled:opacity-40"
               title="Previous sentence (Left Arrow)"
               aria-label="Previous sentence"
               onClick={() => prev(Math.max(0, currentSegmentIndex - 1))}
@@ -335,7 +333,7 @@ export const PlayerBar: React.FC = () => {
             <button
               type="button"
               className={cn(
-                'w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-primary text-white border-0 shadow-lg cursor-pointer transition-all duration-150 hover:bg-primary-hover hover:scale-105 active:scale-95 disabled:opacity-40',
+                'w-10 h-10 rounded-full flex items-center justify-center bg-primary text-white border-0 shadow-lg cursor-pointer transition-all duration-150 hover:bg-primary-hover hover:scale-105 active:scale-95 disabled:opacity-40',
                 playbackStatus === 'playing' && 'animate-play-pulse'
               )}
               title={playbackStatus === 'playing' ? 'Pause (Space)' : 'Play (Space)'}
@@ -348,38 +346,26 @@ export const PlayerBar: React.FC = () => {
               }}
             >
               {playbackStatus === 'loading' ? (
-                <svg className="animate-spin h-5 w-5 sm:h-6 sm:w-6 text-white" viewBox="0 0 24 24" fill="none">
+                <svg className="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24" fill="none">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                 </svg>
               ) : playbackStatus === 'playing' ? (
-                <PauseIcon size={19} />
+                <PauseIcon size={17} />
               ) : (
-                <PlayIcon size={19} className="ml-0.5" />
+                <PlayIcon size={17} className="ml-0.5" />
               )}
             </button>
 
             <button
               type="button"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center bg-navbar-control border border-navbar-control-border text-foreground hover:bg-navbar-control-hover hover:text-primary hover:border-primary transition-all active:scale-95 cursor-pointer disabled:opacity-40"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center bg-navbar-control border border-navbar-control-border text-foreground hover:bg-navbar-control-hover hover:text-primary hover:border-primary transition-all active:scale-95 cursor-pointer disabled:opacity-40"
               title="Next sentence (Right Arrow)"
               aria-label="Next sentence"
               onClick={() => next()}
             >
               <SkipForwardIcon size={16} />
             </button>
-
-            {(playbackStatus === 'playing' || playbackStatus === 'paused') && (
-              <button
-                type="button"
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full hidden sm:flex items-center justify-center bg-navbar-control border border-navbar-control-border text-error hover:bg-error/10 hover:border-error transition-all active:scale-95 cursor-pointer"
-                title="Stop playback and reset to start"
-                aria-label="Stop playback"
-                onClick={stop}
-              >
-                <StopIcon size={13} />
-              </button>
-            )}
           </div>
 
           {/* Right tools: Speed Picker & Minimize */}
@@ -388,7 +374,7 @@ export const PlayerBar: React.FC = () => {
               <button
                 ref={speedTriggerRef}
                 type="button"
-                className="h-9 px-2.5 sm:px-3 rounded-xl sm:rounded-full bg-navbar-control border border-navbar-control-border text-foreground hover:border-primary hover:text-primary flex items-center gap-1 text-xs font-semibold font-mono cursor-pointer transition-all duration-150"
+                className="h-8 px-2.5 sm:px-3 rounded-xl sm:rounded-full bg-navbar-control border border-navbar-control-border text-foreground hover:border-primary hover:text-primary flex items-center gap-1 text-xs font-semibold font-mono cursor-pointer transition-all duration-150"
                 title="Playback Speed"
                 aria-expanded={isSpeedOpen}
                 onClick={() => setIsSpeedOpen(!isSpeedOpen)}
@@ -408,7 +394,7 @@ export const PlayerBar: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsMinimized(true)}
-              className="h-9 w-9 rounded-xl sm:rounded-full bg-navbar-control border border-navbar-control-border text-muted hover:text-foreground hover:border-primary/50 flex items-center justify-center cursor-pointer transition-all duration-150"
+              className="h-8 w-8 rounded-xl sm:rounded-full bg-navbar-control border border-navbar-control-border text-muted hover:text-foreground hover:border-primary/50 flex items-center justify-center cursor-pointer transition-all duration-150"
               title="Minimize toolbar"
               aria-label="Minimize toolbar"
             >
