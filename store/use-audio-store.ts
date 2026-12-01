@@ -66,6 +66,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
       restoredPause: false,
       currentPage: 1,
       totalPages: 1,
+      drawMode: false,
     });
   },
 
@@ -75,6 +76,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
   // Reading & navigation state
   autoScroll: true,
   continuousReading: true,
+  drawMode: false,
   currentPage: 1,
   totalPages: 1,
   isFitToWidth: false,
@@ -129,6 +131,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
     documentTitle: file ? file.name : null,
     currentPage: 1,
     totalPages: 1,
+    drawMode: false,
   }),
 
   setDocumentTitle: (title: string | null) => set({ documentTitle: title }),
@@ -152,6 +155,22 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
       try { localStorage.setItem('continuousReading', enabled.toString()); } catch {}
     }
     set({ continuousReading: enabled });
+  },
+
+  setDrawMode: (enabled: boolean) => {
+    if (!enabled) {
+      set({ drawMode: false });
+      return;
+    }
+    const { playbackStatus } = get();
+    if (playbackStatus === 'playing') {
+      set({ drawMode: true, playbackStatus: 'paused' });
+    } else if (playbackStatus === 'loading') {
+      // Audio isn't ready yet: the next resume must start the sentence afresh.
+      set({ drawMode: true, playbackStatus: 'paused', restoredPause: true });
+    } else {
+      set({ drawMode: true });
+    }
   },
 
   setCurrentPage: (page: number) => set({ currentPage: Math.max(1, page) }),
@@ -208,7 +227,8 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
     const { segments, ttsEngine, audioCache, kokoroVoice, kokoroSpeed, kokoroServerUrl } = get();
     if (index < 0 || index >= segments.length) return;
 
-    set({ currentSegmentIndex: index, playbackStatus: 'loading', restoredPause: false });
+    // Reading and drawing don't mix: starting playback leaves draw mode.
+    set({ currentSegmentIndex: index, playbackStatus: 'loading', restoredPause: false, drawMode: false });
 
     const segment = segments[index];
     const hash = hashString(segment.text);
@@ -262,6 +282,9 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
       get().prefetchSegment(index + 2);
     }
 
+    // Paused (e.g. draw mode turned on) or moved on while the audio loaded: don't start.
+    const now = get();
+    if (now.playbackStatus !== 'loading' || now.currentSegmentIndex !== index) return;
     set({ playbackStatus: 'playing' });
   },
 
@@ -299,7 +322,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
       playSegment(currentSegmentIndex);
       return;
     }
-    set({ playbackStatus: 'playing' });
+    set({ playbackStatus: 'playing', drawMode: false });
   },
 
   stop: () => {

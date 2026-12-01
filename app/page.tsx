@@ -7,6 +7,7 @@ import { TextViewer } from '../components/TextViewer';
 import { FormattedDocumentViewer } from '../components/FormattedDocumentViewer';
 import { PlayerBar } from '../components/PlayerBar';
 import { PageNavigator } from '../components/PageNavigator';
+import { DrawToolbar } from '../components/DrawToolbar';
 import { useAudioStore } from '../store/use-audio-store';
 import { normalizeRawText } from '../lib/text-normalizer';
 import { readDocumentFile } from '../lib/document-import';
@@ -597,6 +598,9 @@ export default function Home() {
                 <div className="w-full pt-4 pb-28 sm:pb-32">
                   <PdfViewer file={file} />
                 </div>
+
+                {/* Floating pencil (draw over the PDF) above the page navigator */}
+                <DrawToolbar />
 
                 {/* Floating Page Navigator */}
                 <PageNavigator />

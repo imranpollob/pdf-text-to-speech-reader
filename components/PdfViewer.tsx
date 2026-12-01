@@ -13,6 +13,9 @@ import {
   clearWordHighlight,
 } from '../lib/segment-overlay';
 import { useAudioStore } from '../store/use-audio-store';
+import { useDrawingStore } from '../store/use-drawing-store';
+import { drawingKey } from '../lib/drawing';
+import { createDrawingLayer, paintAllDrawingLayers } from '../lib/drawing-layer';
 import type { TextSegment } from '../types';
 
 // Set worker src dynamically with support for GitHub Pages subpaths
@@ -43,6 +46,32 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
   const storeSegments = useAudioStore((state) => state.segments);
   const currentSegmentIndex = useAudioStore((state) => state.currentSegmentIndex);
   const playbackStatus = useAudioStore((state) => state.playbackStatus);
+  const drawMode = useAudioStore((state) => state.drawMode);
+  const drawTool = useDrawingStore((state) => state.tool);
+
+  // Load this PDF's saved drawings, and repaint page layers whenever strokes change.
+  useEffect(() => {
+    if (file) void useDrawingStore.getState().load(drawingKey(file));
+  }, [file]);
+  useEffect(
+    () =>
+      useDrawingStore.subscribe((state, prev) => {
+        if (state.pages !== prev.pages && containerRef.current) paintAllDrawingLayers(containerRef.current);
+      }),
+    []
+  );
+
+  // Draw mode: page layers take the pointer (pencil/eraser cursor), text can't be selected.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    container.classList.toggle('pdf-draw-mode', drawMode);
+    container.dataset.drawTool = drawTool;
+    if (drawMode) {
+      paintSegmentHighlight('hover', null);
+      window.getSelection()?.removeAllRanges();
+    }
+  }, [drawMode, drawTool, pdfDocument]);
 
   // Fit to width calculator
   const calculateFitScale = useCallback(
@@ -306,6 +335,10 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
           pageContainer.appendChild(textLayerDiv);
         }
 
+        // Drawing layer, sized in page units at zoom 1 so strokes survive zoom changes.
+        const baseViewport = page.getViewport({ scale: 1 });
+        pageContainer.appendChild(createDrawingLayer(pageNum, baseViewport.width, baseViewport.height));
+
         if (isCancelled) return;
         contentWrapper.appendChild(pageContainer);
 
@@ -346,6 +379,7 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
     const clearHover = () => setHoveredSegment(null);
 
     const handlePointerOver = (e: MouseEvent) => {
+      if (useAudioStore.getState().drawMode) return;
       const target = e.target as HTMLElement;
       const sentenceElement = target.closest('nr-sentence');
       let foundIndex = sentenceElement?.getAttribute('data-na-sen-ind') || null;
@@ -367,6 +401,8 @@ export const PdfViewer = ({ file }: PdfViewerProps) => {
     };
 
     const handleClick = (e: MouseEvent) => {
+      // In draw mode clicks draw; they never start reading.
+      if (useAudioStore.getState().drawMode) return;
       // A drag-select ends with a click event; don't treat it as "play here".
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed && selection.toString().length > 0) return;

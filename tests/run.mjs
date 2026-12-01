@@ -13,3 +13,4 @@ jiti(path.resolve(__dirname, 'block-breaks.test.ts'));
 jiti(path.resolve(__dirname, 'word-map.test.ts'));
 jiti(path.resolve(__dirname, 'word-timing.test.ts'));
 
+jiti(path.resolve(__dirname, 'drawing.test.ts'));

@@ -30,6 +30,8 @@ export interface AudioState {
   autoScroll: boolean;
   /** Off: read one sentence, then pause on it (play repeats it). */
   continuousReading: boolean;
+  /** Pencil mode over the PDF: reading is paused and clicks draw instead of reading. */
+  drawMode: boolean;
   currentPage: number;
   totalPages: number;
   isFitToWidth: boolean;
@@ -61,6 +63,8 @@ export interface AudioState {
   setPlaybackSpeed: (speed: number) => void;
   setAutoScroll: (enabled: boolean) => void;
   setContinuousReading: (enabled: boolean) => void;
+  /** Turning it on pauses reading; starting playback turns it off. */
+  setDrawMode: (enabled: boolean) => void;
   /** Called when a sentence finishes speaking: moves on, or stops there when continuous reading is off. */
   finishSegment: () => void;
   setCurrentPage: (page: number) => void;
