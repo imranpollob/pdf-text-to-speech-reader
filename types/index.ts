@@ -28,6 +28,8 @@ export interface AudioState {
 
   // Reading settings
   autoScroll: boolean;
+  /** Off: read one sentence, then pause on it (play repeats it). */
+  continuousReading: boolean;
   currentPage: number;
   totalPages: number;
   isFitToWidth: boolean;
@@ -58,6 +60,9 @@ export interface AudioState {
   setDocumentTitle: (title: string | null) => void;
   setPlaybackSpeed: (speed: number) => void;
   setAutoScroll: (enabled: boolean) => void;
+  setContinuousReading: (enabled: boolean) => void;
+  /** Called when a sentence finishes speaking: moves on, or stops there when continuous reading is off. */
+  finishSegment: () => void;
   setCurrentPage: (page: number) => void;
   setTotalPages: (pages: number) => void;
   setTtsEngine: (engine: TtsEngine) => void;

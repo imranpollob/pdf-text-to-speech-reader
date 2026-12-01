@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useAudioStore } from '../store/use-audio-store';
 import { cn } from '../lib/cn';
+import { useAnchorPosition } from '../lib/use-anchor-position';
 import { SpeedIcon, CheckIcon } from './Icons';
 
 interface SpeedMenuProps {
@@ -17,6 +19,7 @@ export const SpeedMenu: React.FC<SpeedMenuProps> = ({ isOpen, onClose, triggerRe
   const playbackSpeed = useAudioStore((s) => s.playbackSpeed);
   const setPlaybackSpeed = useAudioStore((s) => s.setPlaybackSpeed);
   const menuRef = useRef<HTMLDivElement>(null);
+  const anchor = useAnchorPosition(triggerRef, isOpen, 10);
 
   // Close on outside click
   useEffect(() => {
@@ -50,7 +53,8 @@ export const SpeedMenu: React.FC<SpeedMenuProps> = ({ isOpen, onClose, triggerRe
 
   if (!isOpen) return null;
 
-  return (
+  // Portalled to <body>: the player bar's backdrop blur would otherwise trap `position: fixed`.
+  return createPortal(
     <>
       {/* Mobile Backdrop */}
       <div
@@ -65,8 +69,15 @@ export const SpeedMenu: React.FC<SpeedMenuProps> = ({ isOpen, onClose, triggerRe
         className={cn(
           'z-[1200] bg-surface border border-border shadow-lg p-2 rounded-2xl flex flex-col gap-1',
           'max-md:fixed max-md:bottom-0 max-md:left-0 max-md:right-0 max-md:rounded-b-none max-md:p-4 max-md:safe-bottom max-md:animate-slide-up',
-          'md:absolute md:bottom-[calc(100%+10px)] md:right-0 md:min-w-[170px] md:animate-fade-in-fast md:rounded-xl'
+          'md:fixed md:right-[var(--pop-right)] md:bottom-[var(--pop-bottom)] md:min-w-[170px] md:animate-fade-in-fast md:rounded-xl'
         )}
+        style={
+          {
+            // Right-align with the speed button.
+            '--pop-right': `${anchor?.right ?? 12}px`,
+            '--pop-bottom': `${anchor?.bottom ?? 80}px`,
+          } as React.CSSProperties
+        }
         role="dialog"
         aria-modal="true"
         aria-label="Playback speed selector"
@@ -112,7 +123,8 @@ export const SpeedMenu: React.FC<SpeedMenuProps> = ({ isOpen, onClose, triggerRe
           })}
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 };
 

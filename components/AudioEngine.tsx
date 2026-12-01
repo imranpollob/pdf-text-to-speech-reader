@@ -28,7 +28,7 @@ export const AudioEngine = () => {
   const audioCache = useAudioStore(state => state.audioCache);
   const selectedVoice = useAudioStore(state => state.selectedVoice);
   const playbackSpeed = useAudioStore(state => state.playbackSpeed);
-  const next = useAudioStore(state => state.next);
+  const finishSegment = useAudioStore(state => state.finishSegment);
 
   // Create audio element once
   useEffect(() => {
@@ -65,14 +65,14 @@ export const AudioEngine = () => {
       audio.onended = () => {
         stopWordTracking();
         useAudioStore.getState().setSpokenWord(null);
-        next();
+        finishSegment();
       };
       audio.onerror = (e) => {
         console.error('Audio playback error', e);
       };
       audioRef.current = audio;
     }
-  }, [next]);
+  }, [finishSegment]);
 
   // Main playback effect
   useEffect(() => {
@@ -179,7 +179,7 @@ export const AudioEngine = () => {
       utterance.onend = () => {
         utteranceRef.current = null;
         useAudioStore.getState().setSpokenWord(null);
-        next();
+        finishSegment();
       };
 
       utterance.onerror = (e) => {
@@ -189,14 +189,14 @@ export const AudioEngine = () => {
         }
         console.warn('Speech synthesis error:', e);
         utteranceRef.current = null;
-        next();
+        finishSegment();
       };
 
       // Hold utterance in ref to protect from Chromium garbage collection
       utteranceRef.current = utterance;
       window.speechSynthesis.speak(utterance);
     }
-  }, [currentSegmentIndex, playbackStatus, segments, audioCache, selectedVoice, playbackSpeed, next]);
+  }, [currentSegmentIndex, playbackStatus, segments, audioCache, selectedVoice, playbackSpeed, finishSegment]);
 
   // Cleanup on unmount
   useEffect(() => {

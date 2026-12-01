@@ -716,3 +716,23 @@ export const ClockIcon: React.FC<IconProps> = ({ size = 18, className = '', ...p
 
 
 
+
+export const ContinuousIcon: React.FC<IconProps> = ({ size = 18, className = '', ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    {...props}
+  >
+    <line x1="4" y1="6" x2="20" y2="6" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <line x1="4" y1="18" x2="13" y2="18" />
+    <polyline points="16 15 19 18 16 21" />
+  </svg>
+);

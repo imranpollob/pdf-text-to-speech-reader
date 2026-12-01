@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useAudioStore } from '../store/use-audio-store';
 import { cn } from '../lib/cn';
+import { useAnchorPosition } from '../lib/use-anchor-position';
 import {
   VoiceIcon,
   HeadphonesIcon,
@@ -150,6 +152,7 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
   const [localCheck, setLocalCheck] = useState(0);
   const sheetRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const anchor = useAnchorPosition(triggerRef, isOpen);
 
   // Sync tab with engine when opened
   useEffect(() => {
@@ -257,11 +260,12 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
     v.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  return (
+  // Portalled to <body>: the player bar's backdrop blur would otherwise trap `position: fixed`.
+  return createPortal(
     <>
-      {/* Dimmed backdrop (especially on mobile) */}
+      {/* Dimmed backdrop: mobile only; on desktop the popover leaves the page readable */}
       <div
-        className="fixed inset-0 bg-black/45 z-[1100] backdrop-blur-xs animate-fade-in-fast"
+        className="fixed inset-0 bg-black/45 z-[1100] backdrop-blur-xs animate-fade-in-fast md:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -272,8 +276,15 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
         className={cn(
           'z-[1200] bg-surface border border-border shadow-2xl flex flex-col',
           'max-md:fixed max-md:bottom-0 max-md:left-0 max-md:right-0 max-md:max-h-[85vh] max-md:rounded-t-3xl max-md:p-5 max-md:safe-bottom max-md:animate-slide-up',
-          'md:absolute md:bottom-[calc(100%+12px)] md:right-0 md:w-[380px] md:max-h-[520px] md:rounded-2xl md:p-4 md:animate-fade-in-fast'
+          'md:fixed md:left-[var(--pop-left)] md:bottom-[var(--pop-bottom)] md:w-[380px] md:max-h-[min(520px,calc(100vh-var(--pop-bottom)-12px))] md:rounded-2xl md:p-4 md:animate-fade-in-fast'
         )}
+        style={
+          {
+            // Left-align with the voice button, kept inside the viewport.
+            '--pop-left': `${anchor ? Math.max(12, Math.min(anchor.left, window.innerWidth - 380 - 12)) : 12}px`,
+            '--pop-bottom': `${anchor?.bottom ?? 80}px`,
+          } as React.CSSProperties
+        }
         role="dialog"
         aria-modal="true"
         aria-label="Select voice"
@@ -461,6 +472,7 @@ export const VoiceSheet: React.FC<VoiceSheetProps> = ({ isOpen, onClose, trigger
           )}
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 };

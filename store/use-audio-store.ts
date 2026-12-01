@@ -74,6 +74,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
 
   // Reading & navigation state
   autoScroll: true,
+  continuousReading: true,
   currentPage: 1,
   totalPages: 1,
   isFitToWidth: false,
@@ -99,6 +100,9 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
     const savedAutoScrollRaw = localStorage.getItem('autoScroll');
     const savedAutoScroll = savedAutoScrollRaw !== null ? savedAutoScrollRaw === 'true' : true;
 
+    const savedContinuousRaw = localStorage.getItem('continuousReading');
+    const savedContinuous = savedContinuousRaw !== null ? savedContinuousRaw === 'true' : true;
+
     const savedFontSizeRaw = localStorage.getItem('textFontSize');
     let savedFontSize = 16;
     if (savedFontSizeRaw) {
@@ -112,6 +116,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
       playbackSpeed: savedSpeed,
       kokoroSpeed: savedSpeed,
       autoScroll: savedAutoScroll,
+      continuousReading: savedContinuous,
       textFontSize: savedFontSize,
       ttsEngine: (localStorage.getItem('ttsEngine') as TtsEngine) ?? 'browser',
       kokoroVoice: localStorage.getItem('kokoroVoice') ?? 'af_heart',
@@ -140,6 +145,13 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
       try { localStorage.setItem('autoScroll', enabled.toString()); } catch {}
     }
     set({ autoScroll: enabled });
+  },
+
+  setContinuousReading: (enabled: boolean) => {
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem('continuousReading', enabled.toString()); } catch {}
+    }
+    set({ continuousReading: enabled });
   },
 
   setCurrentPage: (page: number) => set({ currentPage: Math.max(1, page) }),
@@ -260,6 +272,15 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
     } else {
       set({ playbackStatus: 'idle' });
     }
+  },
+
+  finishSegment: () => {
+    if (get().continuousReading) {
+      get().next();
+      return;
+    }
+    // Single-sentence mode: stay on this sentence, paused, so play/resume reads it again from the start.
+    set({ playbackStatus: 'paused', restoredPause: true });
   },
 
   play: () => {

@@ -17,6 +17,7 @@ import {
   SettingsIcon,
   LocateIcon,
   MinimizeIcon,
+  ContinuousIcon,
 } from './Icons';
 
 export const PlayerBar: React.FC = () => {
@@ -34,6 +35,8 @@ export const PlayerBar: React.FC = () => {
   const playbackSpeed = useAudioStore((s) => s.playbackSpeed);
   const autoScroll = useAudioStore((s) => s.autoScroll);
   const setAutoScroll = useAudioStore((s) => s.setAutoScroll);
+  const continuousReading = useAudioStore((s) => s.continuousReading);
+  const setContinuousReading = useAudioStore((s) => s.setContinuousReading);
   const hydrate = useAudioStore((s) => s.hydrate);
 
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
@@ -136,8 +139,8 @@ export const PlayerBar: React.FC = () => {
         aria-label="Audio playback controls (minimized)"
         className={cn(
           'fixed z-[1000] transition-all duration-300 animate-slide-up',
-          'bottom-3 sm:bottom-4 left-0 right-0 w-full',
-          'flex justify-center pointer-events-none'
+          'bottom-2 sm:bottom-2.5 md:bottom-3 left-0 right-0 w-full',
+          'flex justify-center pointer-events-none [&_button]:select-none [&_button]:caret-transparent'
         )}
       >
         <div
@@ -151,7 +154,7 @@ export const PlayerBar: React.FC = () => {
           <button
             type="button"
             className={cn(
-              'w-11 h-11 rounded-full flex items-center justify-center bg-primary text-white border-0 shadow-md cursor-pointer transition-all duration-150 hover:bg-primary-hover hover:scale-105 active:scale-95 disabled:opacity-40',
+              'w-10 h-10 rounded-full flex items-center justify-center bg-primary text-white border-0 shadow-md cursor-pointer transition-all duration-150 hover:bg-primary-hover hover:scale-105 active:scale-95 disabled:opacity-40',
               playbackStatus === 'playing' && 'animate-play-pulse'
             )}
             title={playbackStatus === 'playing' ? 'Pause (Space)' : 'Play (Space)'}
@@ -169,9 +172,9 @@ export const PlayerBar: React.FC = () => {
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
             ) : playbackStatus === 'playing' ? (
-              <PauseIcon size={18} />
+              <PauseIcon size={17} />
             ) : (
-              <PlayIcon size={18} className="ml-0.5" />
+              <PlayIcon size={17} className="ml-0.5" />
             )}
           </button>
 
@@ -197,7 +200,7 @@ export const PlayerBar: React.FC = () => {
       className={cn(
         'fixed z-[1000] transition-all duration-300 animate-slide-up',
         'bottom-0 left-0 right-0 w-full',
-        'p-2 sm:p-2.5 md:pb-3 flex justify-center pointer-events-none'
+        'p-2 sm:p-2.5 md:pb-3 flex justify-center pointer-events-none [&_button]:select-none [&_button]:caret-transparent'
       )}
     >
       <div
@@ -226,7 +229,7 @@ export const PlayerBar: React.FC = () => {
                     ? 'bg-navbar-control-hover border-primary text-primary shadow-xs'
                     : 'bg-navbar-control border-navbar-control-border text-muted hover:text-foreground hover:border-primary/50'
                 )}
-                title="Settings (Following, Locate)"
+                title="Settings (Following, Continuous, Locate)"
                 aria-label="Playback Settings"
                 aria-expanded={isSettingsOpen}
                 onClick={() => setIsSettingsOpen(!isSettingsOpen)}
@@ -289,6 +292,41 @@ export const PlayerBar: React.FC = () => {
                       )}
                     >
                       {autoScroll ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+
+                  {/* Continuous reading toggle button */}
+                  <button
+                    type="button"
+                    onClick={() => setContinuousReading(!continuousReading)}
+                    className={cn(
+                      'w-full h-8 px-2.5 rounded-xl flex items-center justify-between gap-2 text-xs font-medium transition-colors cursor-pointer text-left',
+                      continuousReading
+                        ? 'bg-primary/10 text-primary font-semibold'
+                        : 'text-foreground hover:bg-navbar-control'
+                    )}
+                    title={
+                      continuousReading
+                        ? 'Continuous reading is ON: Reads on to the next sentence (Click to turn off)'
+                        : 'Continuous reading is OFF: Reads one sentence and stops; Play repeats it (Click to turn on)'
+                    }
+                  >
+                    <div className="flex items-center gap-2">
+                      <ContinuousIcon
+                        size={14}
+                        className={cn('shrink-0', continuousReading ? 'text-primary' : 'text-muted')}
+                      />
+                      <span>Continuous</span>
+                    </div>
+                    <span
+                      className={cn(
+                        'text-[10px] uppercase font-bold px-1.5 py-0.5 rounded tracking-wide',
+                        continuousReading
+                          ? 'bg-primary text-white'
+                          : 'bg-navbar-control border border-navbar-control-border text-muted'
+                      )}
+                    >
+                      {continuousReading ? 'ON' : 'OFF'}
                     </span>
                   </button>
                 </div>
