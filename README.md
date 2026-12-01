@@ -10,6 +10,9 @@ ReadAloud is a free PDF & text to speech reader. Upload PDF, DOCX, TXT, or Markd
 - **🔊 Browser TTS** — zero-setup fallback using the Web Speech API
 - **🎯 Interactive Highlighting** — click any sentence to jump to it; dragging to select text doesn't start playback. In PDFs, sentences are highlighted as one continuous shape per line, and captions, headings and footnotes are kept apart from the body text
 - **🔤 Word-by-word Highlighting (PDFs)** — the word being spoken is highlighted inside the sentence. With browser voices it follows the engine's word events (voices that send none keep the sentence highlight only); with the local voice model it is an estimate from playback progress, usually within about a word. DOCX, Markdown and TXT currently highlight whole sentences only
+- **🔁 Continuous or one sentence at a time** — Continuous reading (on by default) reads on through the document. Turn it off in the playback settings to read just the sentence you click; press play to hear it again, or use ◀ ▶ to step one sentence at a time
+- **✏️ Draw on PDFs** — the pencil button above the page navigator pauses reading and lets you draw over the page in five colours, with an eraser, undo (Ctrl+Z) and clear page. Pressing play leaves drawing mode. Drawings stay aligned at any zoom and are kept in your browser for that PDF, so they come back when you reopen the same file (no export yet)
+- **↩️ Pick up where you left off** — after a reload, the open document reopens at the sentence you were on
 - **💾 Smart Caching** — IndexedDB stores generated audio for instant replay
 - **⚡ Prefetching** — next 2 sentences fetched in the background for seamless playback
 - **🎨 Dark/Light Theme** with smooth transitions
@@ -57,8 +60,11 @@ The first sentence can take a few seconds to start while the voice is generated 
 1. **Upload a document** — drag and drop a PDF, Markdown, TXT, or DOCX file onto the upload area
 2. **Paste text** — enter your text and open it in the reader
 3. Click any sentence to start playback from that point
-4. Use the audio bar: ▶ Play/Pause, ◀ Previous, ▶ Next sentence
+4. Use the audio bar: ▶ Play/Pause, ◀ Previous, ▶ Next sentence, and the speed menu (0.75×–2×). Keyboard: Space plays/pauses, ← → move between sentences
 5. Open the 💬 voice popover to switch between Browser voices and the Local voice model
+6. Open the ⚙ settings popover to locate the current sentence, turn auto-scroll (**Following**) on or off, or switch **Continuous** reading off to read one sentence at a time
+7. In a PDF, click ✏️ to draw on the page (reading pauses); press play or Esc to go back to reading
+8. Use the minimize button to shrink the audio bar to a small play button
 
 ## 🏗️ Tech Stack
 
@@ -75,31 +81,10 @@ The first sentence can take a few seconds to start while the voice is generated 
 | Browser TTS | Web Speech API                    |
 | Language    | TypeScript / Python 3.10+         |
 
-## 🛠️ Project Structure
-
-```
-├── app/              # Next.js app router (layout, page, globals.css)
-├── components/       # UI & audio components (Header, PlayerBar, VoiceSheet, SpeedMenu, PageNavigator, PdfViewer, TextViewer, FormattedDocumentViewer, AudioEngine, Icons)
-├── store/            # Zustand store (audio state, TTS logic, prefetch, spoken word)
-├── lib/              # Text and highlight logic
-│   ├── text-normalizer.ts   # PDF + plain text → sentence segments
-│   ├── block-breaks.ts      # detects caption/heading/footnote blocks from line geometry
-│   ├── line-rects.ts        # merges word boxes into per-line highlight shapes
-│   ├── segment-overlay.ts   # draws sentence and word highlights over the PDF page
-│   ├── word-map.ts          # maps a spoken word back to the page text
-│   └── word-timing.ts       # estimates the spoken word from audio progress
-├── tests/            # Unit tests (npm test)
-├── types/            # Shared TypeScript types
-└── server/           # Python FastAPI Kokoro TTS backend
-    ├── main.py
-    ├── download.py   # first-run model download
-    └── pyproject.toml
-```
-
 ## 🧪 Development
 
 ```bash
-npm test      # unit tests for text normalization, highlighting and word mapping
+npm test      # unit tests for text normalization, highlighting, word mapping and drawing
 npm run lint
 ```
 
