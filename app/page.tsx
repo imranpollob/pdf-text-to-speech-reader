@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { AudioEngine } from '../components/AudioEngine';
 import { TextViewer } from '../components/TextViewer';
@@ -286,6 +286,14 @@ export default function Home() {
   };
 
   const showEmptyState = !file && !textLoaded;
+  const wasShowingEmptyState = useRef(showEmptyState);
+
+  useLayoutEffect(() => {
+    if (showEmptyState && !wasShowingEmptyState.current) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+    wasShowingEmptyState.current = showEmptyState;
+  }, [showEmptyState]);
 
   // Text statistics
   const wordCount = textInput.trim() ? textInput.trim().split(/\s+/).length : 0;
